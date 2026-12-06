@@ -26,7 +26,10 @@ dependencies {
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1")
     // 5.4.x includes support for Paper 1.21.8
     compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
-    compileOnly(fileTree("../MayorSystem/build/libs") { include("MayorSystem-*-api.jar") })
+    compileOnly(fileTree("../MayorSystem/build/libs") {
+        include("MayorSystem-*.jar")
+        exclude("MayorSystem-*-all.jar")
+    })
 
     // Shaded into the final jar
     implementation(kotlin("stdlib"))
