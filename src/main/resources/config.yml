@@ -125,6 +125,14 @@ mayor-perks:
     sell_multiplier: 1.15
     applies_to: "8"
 
+# Shown once per sale when a category reaches a new multiplier tier.
+tier-up:
+  enabled: true
+  particles: true
+  # Minecraft sound keys; "" for silence.
+  sound: "entity.player.levelup"
+  max-sound: "ui.toast.challenge_complete"
+
 message-settings:
   show-item-breakdown: false
 
@@ -145,6 +153,10 @@ messages:
   sold-total-subtitle: ""
   item-sold: "&a+$%amount% &7(%item% x%quantity%)"
   multiplier-upgrade: "&a%category% &7multiplier upgraded to &f%multiplier%x"
+  tier-up-title: "&a&lTIER UP!"
+  tier-up-title-max: "&6&lMAX TIER!"
+  tier-up-subtitle: "%category% &7x%previous% &8» &a&lx%multiplier%"
+  tier-up-subtitle-many: "&f%count% &7categories upgraded"
   cannot-be-sold: "{prefix}&cThis item cannot be sold."
   nothing-to-sell: "{prefix}&cYou have nothing to sell."
 
