@@ -37,6 +37,14 @@ dependencies {
     implementation("org.xerial:sqlite-jdbc:3.46.1.0")
     implementation("com.mysql:mysql-connector-j:8.4.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+
+    testImplementation("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    testImplementation("com.github.MilkBowl:VaultAPI:1.7.1") { exclude(group = "org.bukkit") }
+    // Versions up to 4.72.8 miss a tag in the current 1.21.8 API; 4.98 expects 1.21.11 materials
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v1.21:4.76.2")
+    testImplementation("org.mockito:mockito-core:5.25.0")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks {
@@ -45,6 +53,10 @@ tasks {
             jvmTarget.set(JvmTarget.JVM_21)
             freeCompilerArgs.add("-Xjsr305=strict")
         }
+    }
+
+    test {
+        useJUnitPlatform()
     }
 
     processResources {

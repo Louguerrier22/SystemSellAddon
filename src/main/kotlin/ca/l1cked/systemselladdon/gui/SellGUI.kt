@@ -195,6 +195,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         val progressTotals: MutableMap<Category, Double> = HashMap()
         val itemsSold: MutableMap<String, Int> = HashMap()
         val soldItemsForHistory = mutableListOf<ItemStack>()
+        val unsoldContents = mutableListOf<ItemStack>()
         val hasDetailListeners = SystemSellAddonPayoutEvent.hasListeners()
         val categoryTotals = DoubleArray(Category.size)
         val data = plugin.playerDataManager.getPlayerData(player.uniqueId)
@@ -228,8 +229,12 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
                 for (content in shulkerContents(item)) {
                     val contentPrice = getItemBasePrice(content)
-                    if (contentPrice <= 0.0) continue
-                    val contentCategory = getItemCategory(content.type) ?: continue
+                    val contentCategory = getItemCategory(content.type)
+                    val filledBox = isShulkerBox(content.type) && shulkerContents(content).isNotEmpty()
+                    if (contentPrice <= 0.0 || contentCategory == null || filledBox) {
+                        repeat(item.amount) { unsoldContents.add(content.clone()) }
+                        continue
+                    }
                     val contentMultiplier = data.getMultiplier(contentCategory)
                     val contentBase = contentPrice * content.amount
                     val contentTotal = contentBase * contentMultiplier
@@ -268,6 +273,8 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 scheduleOverlayRefresh(player)
                 return
             }
+            // Only after payment: a failed one returns the whole box, contents included.
+            unsoldContents.forEach { returnItem(player, it) }
             player.playSound(player.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f)
 
             val soldTotal = applyPrefix(
