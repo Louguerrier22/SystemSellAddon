@@ -457,6 +457,11 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     private fun returnItem(player: Player, item: ItemStack) {
+        // Death collects its drops before closing the menu, then empties the inventory.
+        if (player.isDead) {
+            player.world.dropItemNaturally(player.location, item)
+            return
+        }
         val leftovers = player.inventory.addItem(item)
         if (leftovers.isNotEmpty()) {
             leftovers.values.forEach { player.world.dropItemNaturally(player.location, it) }

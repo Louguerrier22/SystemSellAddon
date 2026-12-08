@@ -14,6 +14,7 @@ import org.bukkit.Material
 import org.bukkit.Server
 import org.bukkit.block.ShulkerBox
 import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.entity.Item
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.BlockStateMeta
@@ -24,7 +25,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.entity.PlayerMock
+import org.mockito.ArgumentMatchers.anyDouble
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 
 class SellGUIShulkerTest {
@@ -80,16 +84,17 @@ class SellGUIShulkerTest {
 
     @Test
     fun `unpriced shulker contents go back to the player`() {
-        depositSucceedsFor(20.0)
+        depositSucceeds()
 
         sell(shulker(ItemStack(Material.DIAMOND, 2), ItemStack(Material.NAME_TAG, 3)))
 
+        verify(economy).depositPlayer(player, 20.0)
         assertEquals(mapOf(Material.NAME_TAG to 3), playerItems())
     }
 
     @Test
     fun `a filled shulker box inside a sold box comes back with its contents`() {
-        depositSucceedsFor(10.0)
+        depositSucceeds()
 
         sell(shulker(shulker(ItemStack(Material.DIAMOND, 2))))
 
@@ -108,9 +113,33 @@ class SellGUIShulkerTest {
         assertEquals(mapOf(Material.SHULKER_BOX to 1), playerItems())
     }
 
-    private fun depositSucceedsFor(amount: Double) {
-        `when`(economy.depositPlayer(player, amount))
-            .thenReturn(EconomyResponse(amount, amount, EconomyResponse.ResponseType.SUCCESS, null))
+    @Test
+    fun `each box in a stack gives back its unpriced contents`() {
+        depositSucceeds()
+
+        sell(shulker(ItemStack(Material.NAME_TAG, 3)).apply { amount = 2 })
+
+        assertEquals(mapOf(Material.NAME_TAG to 6), playerItems())
+    }
+
+    @Test
+    fun `a player who dies with the menu open gets the contents dropped, not wiped`() {
+        depositSucceeds()
+        sellGUI.openGUI(player)
+        val view = player.openInventory
+        view.topInventory.setItem(0, shulker(ItemStack(Material.NAME_TAG, 3)))
+        player.health = 0.0
+
+        sellGUI.onInventoryClose(InventoryCloseEvent(view, InventoryCloseEvent.Reason.DEATH))
+
+        val dropped = player.world.getEntitiesByClass(Item::class.java).map { it.itemStack }
+        assertEquals(3, dropped.filter { it.type == Material.NAME_TAG }.sumOf { it.amount })
+        assertEquals(null, playerItems()[Material.NAME_TAG])
+    }
+
+    private fun depositSucceeds() {
+        `when`(economy.depositPlayer(eq(player), anyDouble()))
+            .thenReturn(EconomyResponse(0.0, 0.0, EconomyResponse.ResponseType.SUCCESS, null))
     }
 
     private fun sell(item: ItemStack) {
