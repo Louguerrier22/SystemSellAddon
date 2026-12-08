@@ -41,6 +41,15 @@ class TierUpPlanTest {
     }
 
     @Test
+    fun `max tier means no further upgrade is possible`() {
+        fun climb(steps: Int) = (1..steps).fold(1.0) { multiplier, _ -> multiplier + 0.1 }
+        assertEquals(true, isMaxTier(climb(20), 3.0))
+        // 40 steps drift to just under 5.0, so one more upgrade still happens.
+        assertEquals(false, isMaxTier(climb(40), 5.0))
+        assertEquals(true, isMaxTier(climb(41), 5.0))
+    }
+
+    @Test
     fun `disabled turns the celebration off`() {
         assertNull(planTierUp(listOf(crops), configured("tier-up.enabled" to "false")))
     }

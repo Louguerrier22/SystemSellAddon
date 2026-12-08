@@ -129,7 +129,7 @@ mayor-perks:
 tier-up:
   enabled: true
   particles: true
-  # Minecraft sound keys; "" for silence.
+  # Dotted Minecraft sound keys (not ENTITY_PLAYER_LEVELUP); "" for silence.
   sound: "entity.player.levelup"
   max-sound: "ui.toast.challenge_complete"
 

@@ -1,6 +1,7 @@
 package ca.l1cked.systemselladdon.gui
 
 import ca.l1cked.systemselladdon.sell.TierUp
+import ca.l1cked.systemselladdon.sell.isMaxTier
 import ca.l1cked.systemselladdon.sell.planTierUp
 import ca.l1cked.systemselladdon.sell.tierNumber
 import net.kyori.adventure.title.Title
@@ -328,8 +329,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                     required = getRequiredProgress(currentMultiplier)
                 }
                 if (currentMultiplier > startMultiplier) {
-                    // Repeated 0.1 steps drift, so compare against the cap with a tolerance.
-                    val maxed = currentMultiplier >= maxMultiplier - 1.0e-9
+                    val maxed = isMaxTier(currentMultiplier, maxMultiplier)
                     tierUps.add(TierUp(category.displayName, startMultiplier, currentMultiplier, maxed))
                 }
             }

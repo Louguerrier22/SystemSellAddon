@@ -7,6 +7,9 @@ data class TierUpPlan(val title: String, val subtitle: String, val sound: String
 
 private val SOUND_KEY = Regex("([a-z0-9._-]+:)?[a-z0-9/._-]+")
 
+/** Mirrors the upgrade loop's `multiplier < cap`, so MAX is never announced while another tier remains. */
+fun isMaxTier(multiplier: Double, cap: Double): Boolean = multiplier >= cap
+
 fun tierNumber(value: Double): String = String.format("%.1f", value)
 
 /**
