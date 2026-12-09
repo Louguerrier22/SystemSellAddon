@@ -53,21 +53,37 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
      * already be unavailable at this point.
      */
     fun returnOpenMenus() {
-        val open = openInventories.entries.toList()
+        val open = openInventories.map { it.key to it.value }
         // Untrack first so the close event fired below does nothing.
         openInventories.clear()
         for ((uuid, inventory) in open) {
             val player = Bukkit.getPlayer(uuid)
+            if (player == null) {
+                // Players who left have already had their menu closed and handled by the close handler.
+                val stranded = (0 until 36).count { inventory.getItem(it)?.type?.isAir == false }
+                if (stranded > 0) plugin.logger.warning("Dropping $stranded stack(s) in the sell menu of offline player $uuid")
+                inventory.clear()
+                continue
+            }
+            val viewing = player.openInventory.topInventory === inventory
             try {
-                if (player != null) returnInventory(player, inventory)
+                // Closing normally hands the cursor back; do it first in case closing is interrupted.
+                if (viewing) {
+                    val cursor = player.itemOnCursor
+                    if (!cursor.type.isAir) {
+                        val held = cursor.clone()
+                        player.setItemOnCursor(null)
+                        returnItem(player, held)
+                    }
+                }
+                returnInventory(player, inventory)
             } catch (t: Throwable) {
-                plugin.logger.severe("Failed to return sell menu items for ${player?.name ?: uuid}")
+                plugin.logger.severe("Failed to return sell menu items for ${player.name}")
                 t.printStackTrace()
             }
-            // Empty it even if returning failed part-way, so nothing is handed out twice.
             inventory.clear()
             try {
-                player?.closeInventory()
+                if (viewing) player.closeInventory()
             } catch (_: Throwable) {
                 // ignore
             }
@@ -501,7 +517,15 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         for (slot in 0 until 36) {
             val item = inventory.getItem(slot) ?: continue
             if (item.type == Material.AIR) continue
-            returnItem(player, item)
+            // Detach before returning so a failure on one stack cannot lose or repeat the others.
+            val detached = item.clone()
+            inventory.setItem(slot, null)
+            try {
+                returnItem(player, detached)
+            } catch (t: Throwable) {
+                plugin.logger.severe("Failed to return sell menu slot $slot for ${player.name}")
+                t.printStackTrace()
+            }
         }
     }
 

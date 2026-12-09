@@ -18,6 +18,7 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.scheduler.BukkitScheduler
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -62,6 +63,7 @@ class SellGUIShutdownTest {
             .thenReturn(EconomyResponse(0.0, 0.0, EconomyResponse.ResponseType.SUCCESS, null))
 
         `when`(plugin.config).thenReturn(YamlConfiguration())
+        `when`(plugin.logger).thenReturn(java.util.logging.Logger.getLogger("SellGUIShutdownTest"))
         `when`(plugin.server).thenReturn(bukkitServer)
         `when`(plugin.guiManager).thenReturn(gui)
         `when`(plugin.pricesManager).thenReturn(pricesManager)
@@ -121,6 +123,16 @@ class SellGUIShutdownTest {
 
         assertEquals(3, playerItems()[Material.NAME_TAG])
         verify(economy, never()).depositPlayer(eq(player), anyDouble())
+    }
+
+    @Test
+    fun `shutdown closes the sell menu for the player`() {
+        sellGUI.openGUI(player)
+        val menu = player.openInventory.topInventory
+
+        sellGUI.returnOpenMenus()
+
+        assertNotSame(menu, player.openInventory.topInventory)
     }
 
     @Test
