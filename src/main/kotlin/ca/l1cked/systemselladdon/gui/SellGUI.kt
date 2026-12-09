@@ -40,7 +40,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             inventory.setItem(slot, createCategoryIcon(player, category))
         }
         // Opening fires the close event of a menu already open; it must still find that old menu tracked.
-        player.openInventory(inventory)
+        if (player.openInventory(inventory) == null) return
         openInventories[player.uniqueId] = inventory
         plugin.worthOverlay.refreshPlayer(player)
     }
