@@ -178,6 +178,12 @@ class SystemSellAddonPlugin : JavaPlugin(), SystemSellAddonApi {
         } catch (_: Throwable) {
             // ignore
         }
+        try {
+            if (::sellGUI.isInitialized) sellGUI.returnOpenMenus()
+        } catch (t: Throwable) {
+            logger.severe("Failed to return items from open sell menus")
+            t.printStackTrace()
+        }
         ioScope.cancel()
         try {
             worthOverlay.disable()

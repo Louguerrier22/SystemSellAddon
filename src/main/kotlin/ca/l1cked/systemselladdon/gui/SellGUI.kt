@@ -45,6 +45,35 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         plugin.worthOverlay.refreshPlayer(player)
     }
 
+    /**
+     * Gives every open sell menu's contents back to its player and closes the menu.
+     *
+     * The server disables plugins before it kicks players, so the close handler is already gone when
+     * the menus close on shutdown or plugin disable. Items are returned, not sold: the economy may
+     * already be unavailable at this point.
+     */
+    fun returnOpenMenus() {
+        val open = openInventories.entries.toList()
+        // Untrack first so the close event fired below does nothing.
+        openInventories.clear()
+        for ((uuid, inventory) in open) {
+            val player = Bukkit.getPlayer(uuid)
+            try {
+                if (player != null) returnInventory(player, inventory)
+            } catch (t: Throwable) {
+                plugin.logger.severe("Failed to return sell menu items for ${player?.name ?: uuid}")
+                t.printStackTrace()
+            }
+            // Empty it even if returning failed part-way, so nothing is handed out twice.
+            inventory.clear()
+            try {
+                player?.closeInventory()
+            } catch (_: Throwable) {
+                // ignore
+            }
+        }
+    }
+
     private fun createCategoryIcon(player: Player, category: Category): ItemStack {
         val material = plugin.guiManager.getCategoryIconMaterial(category.key)
         val item = ItemStack(material)
