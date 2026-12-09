@@ -39,8 +39,9 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             val slot = plugin.guiManager.getCategorySlot(category.key)
             inventory.setItem(slot, createCategoryIcon(player, category))
         }
-        openInventories[player.uniqueId] = inventory
+        // Opening fires the close event of a menu already open; it must still find that old menu tracked.
         player.openInventory(inventory)
+        openInventories[player.uniqueId] = inventory
         plugin.worthOverlay.refreshPlayer(player)
     }
 
@@ -168,26 +169,25 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     @EventHandler
     fun onInventoryClose(event: InventoryCloseEvent) {
         val player = event.player as? Player ?: return
-        if (!openInventories.containsKey(player.uniqueId)) return
+        val inventory = event.inventory
+        if (openInventories[player.uniqueId] !== inventory) return
         val title = plugin.guiManager.getSellGUITitle()
         val viewTitle = MessageUtil.serialize(event.view.title())
         if (viewTitle != MessageUtil.legacy(title)) return
-
-        val inventory = openInventories[player.uniqueId] ?: return
         if (!plugin.config.getBoolean("settings.enabled", true)) {
             returnInventory(player, inventory)
             val disabled = applyPrefix(
                 plugin.config.getString("messages.disabled", "&cSystemSellAddon is currently disabled.")
             )
             MessageUtil.sendMessage(player, disabled)
-            openInventories.remove(player.uniqueId)
+            openInventories.remove(player.uniqueId, inventory)
             scheduleOverlayRefresh(player)
             return
         }
         if (!plugin.playerDataManager.isLoaded(player.uniqueId)) {
             returnInventory(player, inventory)
             MessageUtil.sendMessage(player, "&cYour data is still loading. Please try again in a moment.")
-            openInventories.remove(player.uniqueId)
+            openInventories.remove(player.uniqueId, inventory)
             scheduleOverlayRefresh(player)
             return
         }
@@ -269,7 +269,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                     plugin.config.getString("messages.economy-failed", "&cSell failed: &f{error}")
                 ).replace("{error}", response.errorMessage ?: "unknown")
                 MessageUtil.sendMessage(player, msg)
-                openInventories.remove(player.uniqueId)
+                openInventories.remove(player.uniqueId, inventory)
                 scheduleOverlayRefresh(player)
                 return
             }
@@ -429,7 +429,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             }
         }
 
-        openInventories.remove(player.uniqueId)
+        openInventories.remove(player.uniqueId, inventory)
         scheduleOverlayRefresh(player)
     }
 
