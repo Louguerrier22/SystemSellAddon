@@ -108,18 +108,27 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         val data = plugin.playerDataManager.getPlayerData(player.uniqueId)
         val multiplier = data.getMultiplier(category)
         val progress = data.getProgress(category)
-        val progressPercent = getProgressPercentage(progress, multiplier)
+        val maxMultiplier = LevelPriceUtil.getMaxMultiplier(plugin.config)
+        val increment = LevelPriceUtil.getMultiplierIncrement(plugin.config)
+        val isMaxed = isMaxTier(multiplier, maxMultiplier)
+        val progressPercent = if (isMaxed) 100.0 else getProgressPercentage(progress, multiplier)
 
         val name = plugin.guiManager.getCategoryIconName(category.key)
         meta.displayName(MessageUtil.deserialize(name))
 
         val lore = ArrayList<net.kyori.adventure.text.Component>()
         val template = plugin.guiManager.getCategoryIconLore(category.key)
-        val nextMultiplier = multiplier + plugin.config.getDouble("settings.multiplier-increment", 0.1)
+        val nextMultiplier = LevelPriceUtil.clampMultiplier(plugin.config, multiplier + increment)
         for (line in template) {
-            var out = line
-                .replace("%multiplier%", String.format("%.1f", nextMultiplier))
-                .replace("%progress%", String.format("%.1f%%", progressPercent))
+            var out = if (isMaxed) {
+                line
+                    .replace("%multiplier%x", "None")
+                    .replace("%multiplier%", "None")
+            } else {
+                line.replace("%multiplier%", String.format(java.util.Locale.US, "%.1f", nextMultiplier))
+            }
+            out = out
+                .replace("%progress%", String.format(java.util.Locale.US, "%.1f%%", progressPercent))
                 .replace("%progress-bar%", plugin.guiManager.buildProgressBar(progressPercent))
             lore.add(MessageUtil.deserialize(out))
         }
