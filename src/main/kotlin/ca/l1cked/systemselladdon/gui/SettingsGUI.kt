@@ -10,15 +10,22 @@ import org.bukkit.event.Listener
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryCreativeEvent
 
 class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
+    private class SettingsHolder : InventoryHolder {
+        lateinit var inv: Inventory
+        override fun getInventory(): Inventory = inv
+    }
 
     fun open(player: Player) {
         val title = MessageUtil.deserialize("&8SystemSellAddon Settings")
-        val inv = Bukkit.createInventory(null, 9, title)
+        val holder = SettingsHolder()
+        val inv = Bukkit.createInventory(holder, 9, title)
+        holder.inv = inv
         fill(inv, player)
         player.openInventory(inv)
         plugin.worthOverlay.refreshPlayer(player)
@@ -88,8 +95,7 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onCreative(event: InventoryCreativeEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy("&8SystemSellAddon Settings")) return
+        if (event.view.topInventory.holder !is SettingsHolder) return
         event.isCancelled = true
         val player = event.whoClicked as? Player ?: return
         plugin.server.scheduler.runTask(plugin, Runnable {
@@ -99,17 +105,20 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onDrag(event: InventoryDragEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy("&8SystemSellAddon Settings")) return
+        if (event.view.topInventory.holder !is SettingsHolder) return
         event.isCancelled = true
     }
 
     @EventHandler
     fun onClick(event: InventoryClickEvent) {
         val player = event.whoClicked as? Player ?: return
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy("&8SystemSellAddon Settings")) return
+        val holder = event.view.topInventory.holder as? SettingsHolder ?: return
         event.isCancelled = true
+        if (!player.hasPermission("systemselladdon.settings")) {
+            plugin.server.scheduler.runTask(plugin, Runnable { player.closeInventory() })
+            MessageUtil.sendMessage(player, "&cYou don't have permission to do that.")
+            return
+        }
 
         when (event.rawSlot) {
             2 -> {
@@ -117,7 +126,7 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 val next = !plugin.config.getBoolean(key, true)
                 plugin.config.set(key, next)
                 plugin.saveConfig()
-                fill(event.inventory, player)
+                fill(holder.inventory, player)
                 MessageUtil.sendMessage(player, if (next) "&aPlugin enabled." else "&cPlugin disabled.")
             }
             3 -> {
@@ -125,7 +134,7 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 val next = !plugin.config.getBoolean(key, false)
                 plugin.config.set(key, next)
                 plugin.saveConfig()
-                fill(event.inventory, player)
+                fill(holder.inventory, player)
                 MessageUtil.sendMessage(player, if (next) "&aHistory saving enabled." else "&cHistory saving disabled.")
             }
             4 -> {
@@ -140,7 +149,7 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 for (p in Bukkit.getOnlinePlayers()) {
                     plugin.worthOverlay.refreshPlayer(p)
                 }
-                fill(event.inventory, player)
+                fill(holder.inventory, player)
                 MessageUtil.sendMessage(player, "&aSystemSellAddon configuration reloaded!")
             }
             5 -> {
@@ -155,8 +164,7 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onClose(event: InventoryCloseEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy("&8SystemSellAddon Settings")) return
+        if (event.view.topInventory.holder !is SettingsHolder) return
         val player = event.player as? Player ?: return
         plugin.server.scheduler.runTask(plugin, Runnable {
             plugin.worthOverlay.refreshPlayer(player)
@@ -180,11 +188,11 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     private fun hasResetPermission(player: Player?): Boolean {
-        return player?.hasPermission("systemselladdon.resetworth") ?: true
+        return player?.hasPermission("systemselladdon.resetworth") ?: false
     }
 
     private fun hasReloadPermission(player: Player?): Boolean {
-        return player?.hasPermission("systemselladdon.reload") ?: true
+        return player?.hasPermission("systemselladdon.reload") ?: false
     }
 }
 

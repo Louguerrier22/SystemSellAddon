@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryCreativeEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
 import org.bukkit.persistence.PersistentDataType
@@ -20,21 +21,26 @@ import org.bukkit.NamespacedKey
 import java.util.UUID
 
 class WorthResetGUI(private val plugin: SystemSellAddonPlugin) : Listener {
-    private val states: MutableMap<UUID, View> = HashMap()
-
     private enum class View { ROOT, PLAYER_SELECT }
 
+    private class WorthResetHolder(val view: View) : InventoryHolder {
+        lateinit var inv: Inventory
+        override fun getInventory(): Inventory = inv
+    }
+
     fun openRoot(player: Player) {
-        states[player.uniqueId] = View.ROOT
-        val inv = Bukkit.createInventory(null, 27, MessageUtil.deserialize(ROOT_TITLE))
+        val holder = WorthResetHolder(View.ROOT)
+        val inv = Bukkit.createInventory(holder, 27, MessageUtil.deserialize(ROOT_TITLE))
+        holder.inv = inv
         fillRoot(inv)
         player.openInventory(inv)
         plugin.worthOverlay.refreshPlayer(player)
     }
 
     private fun openPlayerSelect(player: Player) {
-        states[player.uniqueId] = View.PLAYER_SELECT
-        val inv = Bukkit.createInventory(null, 54, MessageUtil.deserialize(SELECT_TITLE))
+        val holder = WorthResetHolder(View.PLAYER_SELECT)
+        val inv = Bukkit.createInventory(holder, 54, MessageUtil.deserialize(SELECT_TITLE))
+        holder.inv = inv
         fillPlayerSelect(inv)
         player.openInventory(inv)
         plugin.worthOverlay.refreshPlayer(player)
@@ -80,8 +86,7 @@ class WorthResetGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onCreative(event: InventoryCreativeEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy(ROOT_TITLE) && title != MessageUtil.legacy(SELECT_TITLE)) return
+        if (event.view.topInventory.holder !is WorthResetHolder) return
         event.isCancelled = true
         val player = event.whoClicked as? Player ?: return
         plugin.server.scheduler.runTask(plugin, Runnable {
@@ -91,29 +96,30 @@ class WorthResetGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onDrag(event: InventoryDragEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy(ROOT_TITLE) && title != MessageUtil.legacy(SELECT_TITLE)) return
+        if (event.view.topInventory.holder !is WorthResetHolder) return
         event.isCancelled = true
     }
 
     @EventHandler
     fun onClick(event: InventoryClickEvent) {
         val player = event.whoClicked as? Player ?: return
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy(ROOT_TITLE) && title != MessageUtil.legacy(SELECT_TITLE)) return
+        val holder = event.view.topInventory.holder as? WorthResetHolder ?: return
         event.isCancelled = true
+        if (!player.hasPermission("systemselladdon.resetworth")) {
+            plugin.server.scheduler.runTask(plugin, Runnable { player.closeInventory() })
+            MessageUtil.sendMessage(player, "&cYou don't have permission to do that.")
+            return
+        }
 
-        when (states[player.uniqueId]) {
+        when (holder.view) {
             View.ROOT -> handleRootClick(player, event.rawSlot)
             View.PLAYER_SELECT -> handlePlayerSelectClick(player, event.rawSlot, event.currentItem)
-            else -> {}
         }
     }
 
     @EventHandler
     fun onClose(event: InventoryCloseEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        if (title != MessageUtil.legacy(ROOT_TITLE) && title != MessageUtil.legacy(SELECT_TITLE)) return
+        if (event.view.topInventory.holder !is WorthResetHolder) return
         val player = event.player as? Player ?: return
         plugin.server.scheduler.runTask(plugin, Runnable {
             plugin.worthOverlay.refreshPlayer(player)
@@ -135,7 +141,13 @@ class WorthResetGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 }
                 MessageUtil.sendMessage(player, "&aCleared worth lore for all online players.")
             }
-            18 -> plugin.settingsGUI.open(player)
+            18 -> {
+                if (!player.hasPermission("systemselladdon.settings")) {
+                    MessageUtil.sendMessage(player, "&cYou don't have permission to do that.")
+                    return
+                }
+                plugin.settingsGUI.open(player)
+            }
         }
     }
 
@@ -144,6 +156,7 @@ class WorthResetGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             openRoot(player)
             return
         }
+        if (rawSlot !in 0 until 45) return
         val meta = clicked?.itemMeta as? SkullMeta ?: return
         val target = resolveTarget(meta) ?: return
         plugin.worthLoreManager.clearAllPlayerLore(target)

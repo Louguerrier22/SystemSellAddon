@@ -11,6 +11,8 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
 import java.util.UUID
@@ -20,11 +22,18 @@ import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryCreativeEvent
 
 class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
-    private val playerStates: MutableMap<UUID, PlayerGUIState> = HashMap()
     private val itemsPerPage = 45
 
+    private class WorthHolder(val state: PlayerGUIState, val totalPages: Int) : InventoryHolder {
+        lateinit var inv: Inventory
+        override fun getInventory(): Inventory = inv
+    }
+
     fun openGUI(player: Player, page: Int) {
-        val state = playerStates.computeIfAbsent(player.uniqueId) { PlayerGUIState() }
+        openGUI(player, page, PlayerGUIState())
+    }
+
+    private fun openGUI(player: Player, page: Int, state: PlayerGUIState) {
         state.page = page
 
         val allPrices = plugin.pricesManager.getAllPrices()
@@ -47,7 +56,9 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             .replace("%page%", currentPage.toString())
             .replace("%total%", totalPages.toString())
 
-        val inventory = Bukkit.createInventory(null, 54, MessageUtil.deserialize(title))
+        val holder = WorthHolder(state, totalPages)
+        val inventory = Bukkit.createInventory(holder, 54, MessageUtil.deserialize(title))
+        holder.inv = inventory
         for (i in start until end) {
             val entry = entries[i]
             val item = createPriceItem(entry.key, entry.value)
@@ -271,9 +282,7 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onCreative(event: InventoryCreativeEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        val prefix = MessageUtil.legacy(plugin.guiManager.getWorthGUITitle().split("%")[0].trim())
-        if (!title.contains(prefix)) return
+        if (event.view.topInventory.holder !is WorthHolder) return
         event.isCancelled = true
         val player = event.whoClicked as? Player ?: return
         plugin.server.scheduler.runTask(plugin, Runnable {
@@ -283,22 +292,14 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onInventoryDrag(event: InventoryDragEvent) {
-        val player = event.whoClicked as? Player ?: return
-        if (!playerStates.containsKey(player.uniqueId)) return
-        val title = MessageUtil.serialize(event.view.title())
-        val prefix = MessageUtil.legacy(plugin.guiManager.getWorthGUITitle().split("%")[0].trim())
-        if (!title.contains(prefix)) return
+        if (event.view.topInventory.holder !is WorthHolder) return
         event.isCancelled = true
     }
 
     @EventHandler
     fun onInventoryClick(event: InventoryClickEvent) {
         val player = event.whoClicked as? Player ?: return
-        if (!playerStates.containsKey(player.uniqueId)) return
-
-        val title = MessageUtil.serialize(event.view.title())
-        val prefix = MessageUtil.legacy(plugin.guiManager.getWorthGUITitle().split("%")[0].trim())
-        if (!title.contains(prefix)) return
+        val holder = event.view.topInventory.holder as? WorthHolder ?: return
 
         event.isCancelled = true
         val rawSlot = event.rawSlot
@@ -309,27 +310,31 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             }
         }
 
-        val state = playerStates[player.uniqueId] ?: return
+        val state = holder.state
         when (rawSlot) {
             48 -> {
                 cycleSortOption(state)
-                openGUI(player, state.page)
+                openGUI(player, state.page, state)
             }
             49 -> {
-                plugin.pricesManager.reloadPrices()
-                openGUI(player, state.page)
+                if (player.hasPermission("systemselladdon.reload")) {
+                    plugin.pricesManager.reloadPrices()
+                }
+                openGUI(player, state.page, state)
             }
             50 -> {
                 cycleFilterOption(state)
-                openGUI(player, 1)
+                openGUI(player, 1, state)
             }
             45 -> {
                 if (state.page > 1) {
-                    openGUI(player, state.page - 1)
+                    openGUI(player, state.page - 1, state)
                 }
             }
             53 -> {
-                openGUI(player, state.page + 1)
+                if (state.page < holder.totalPages) {
+                    openGUI(player, state.page + 1, state)
+                }
             }
         }
     }
@@ -348,18 +353,15 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onInventoryClose(event: InventoryCloseEvent) {
+        if (event.view.topInventory.holder !is WorthHolder) return
         val player = event.player as? Player ?: return
-        if (!playerStates.containsKey(player.uniqueId)) return
-        val title = MessageUtil.serialize(event.view.title())
-        val prefix = MessageUtil.legacy(plugin.guiManager.getWorthGUITitle().split("%")[0].trim())
-        if (!title.contains(prefix)) return
         plugin.server.scheduler.runTask(plugin, Runnable {
             plugin.worthOverlay.refreshPlayer(player)
         })
     }
 
     fun cleanup(player: Player) {
-        playerStates.remove(player.uniqueId)
+        // State is owned by WorthHolder and released automatically when the menu closes.
     }
 
     private class PlayerGUIState {
