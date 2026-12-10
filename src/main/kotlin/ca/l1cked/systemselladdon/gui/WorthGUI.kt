@@ -68,6 +68,7 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         if (currentPage > 1) {
             inventory.setItem(45, createNavigationButton(true))
         }
+        inventory.setItem(46, createEnchantWorthButton())
         inventory.setItem(48, createSortButton(state.sortOption))
         inventory.setItem(49, createRefreshButton())
         inventory.setItem(50, createFilterButton(state.filterOption))
@@ -141,6 +142,23 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             }
         }
         meta.lore(lore)
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
+        item.itemMeta = meta
+        return item
+    }
+
+    private fun createEnchantWorthButton(): ItemStack {
+        val item = ItemStack(Material.ENCHANTED_BOOK)
+        val meta = item.itemMeta ?: return item
+        meta.displayName(MessageUtil.deserialize("&dEnchantment Worth"))
+        meta.lore(
+            MessageUtil.colorizeList(
+                listOf(
+                    "&7View enchantment values",
+                    "&7and level multipliers",
+                )
+            )
+        )
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
         item.itemMeta = meta
         return item
@@ -312,6 +330,9 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
         val state = holder.state
         when (rawSlot) {
+            46 -> {
+                plugin.enchantWorthGUI.openGUI(player, 1)
+            }
             48 -> {
                 cycleSortOption(state)
                 openGUI(player, state.page, state)

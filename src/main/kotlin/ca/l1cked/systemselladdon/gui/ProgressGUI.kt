@@ -17,20 +17,46 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
-import java.util.UUID
+import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryCreativeEvent
 
 class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
-    private val openInventories: MutableMap<UUID, String> = HashMap()
+    private class ProgressHolder(
+        val category: Category,
+        val page: Int,
+        val totalPages: Int,
+    ) : InventoryHolder {
+        lateinit var inv: Inventory
+        override fun getInventory(): Inventory = inv
+    }
 
     fun openCategoryGUI(player: Player, category: Category) {
-        val title = plugin.guiManager.getProgressGUITitle(category.key)
-        val inventory = Bukkit.createInventory(null, 54, MessageUtil.deserialize(title))
+        openCategoryGUI(player, category, 1)
+    }
+
+    fun openCategoryGUI(player: Player, category: Category, page: Int) {
+        val levelSlots = intArrayOf(
+            10, 19, 28, 37, 38, 39, 30, 21, 12, 13,
+            14, 23, 32, 41, 42, 43, 34, 25, 16, 7,
+        )
+
+        val maxLevels = LevelPriceUtil.getEffectiveMaxLevels(plugin.config)
+        val totalPages = max(1, ceil(maxLevels / levelSlots.size.toDouble()).toInt())
+        val currentPage = page.coerceIn(1, totalPages)
+
+        val baseTitle = plugin.guiManager.getProgressGUITitle(category.key)
+        val title = if (totalPages > 1) "$baseTitle &7($currentPage/$totalPages pages)" else baseTitle
+        val holder = ProgressHolder(category, currentPage, totalPages)
+        val inventory = Bukkit.createInventory(holder, 54, MessageUtil.deserialize(title))
+        holder.inv = inventory
 
         val data = plugin.playerDataManager.getPlayerData(player.uniqueId)
         val progress = data.getProgress(category)
@@ -48,17 +74,14 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
         inventory.setItem(1, createCategoryIcon(category, multiplier, progress))
 
-        val maxLevels = LevelPriceUtil.getMaxLevels(plugin.config)
         val currentLevel = getCurrentLevel(multiplier)
         val backSlot = plugin.guiManager.getBackButtonSlot()
 
-        val levelSlots = intArrayOf(
-            10, 19, 28, 37, 38, 39, 30, 21, 12, 13,
-            14, 23, 32, 41, 42, 43, 34, 25, 16, 7,
-        )
+        val startLevel = (currentPage - 1) * levelSlots.size
+        val endLevel = min(startLevel + levelSlots.size, maxLevels)
 
-        for (i in 0 until min(levelSlots.size, maxLevels)) {
-            val slot = levelSlots[i]
+        for (i in startLevel until endLevel) {
+            val slot = levelSlots[i - startLevel]
             val required = LevelPriceUtil.getPriceForLevel(plugin.config, i)
             val state = when {
                 i < currentLevel -> "COMPLETE"
@@ -68,8 +91,14 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             inventory.setItem(slot, createLevelIndicator(state, i, progress, multiplier, required))
         }
 
+        if (currentPage > 1) {
+            inventory.setItem(PREV_PAGE_SLOT, createPageButton(isPrevious = true))
+        }
         inventory.setItem(backSlot, createBackButton())
-        openInventories[player.uniqueId] = MessageUtil.legacy(title)
+        if (currentPage < totalPages) {
+            inventory.setItem(NEXT_PAGE_SLOT, createPageButton(isPrevious = false))
+        }
+
         player.openInventory(inventory)
         plugin.worthOverlay.refreshPlayer(player)
     }
@@ -99,15 +128,13 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         val lore = ArrayList<Component>()
         val template = plugin.guiManager.getProgressItemLore(state)
         val progressBar = plugin.guiManager.buildProgressBar(percent)
-        val base = plugin.config.getDouble("settings.base-multiplier", 1.0)
-        val increment = plugin.config.getDouble("settings.multiplier-increment", 0.1)
-        val nextMultiplier = base + (levelIndex + 1) * increment
+        val nextMultiplier = LevelPriceUtil.multiplierForLevel(plugin.config, levelIndex)
 
         for (line in template) {
             var out = line
                 .replace("%progress-bar%", progressBar)
-                .replace("%multiplier%", String.format("%.1f", nextMultiplier))
-                .replace("%progress%", String.format("%.0f", percent))
+                .replace("%multiplier%", String.format(Locale.US, "%.1f", nextMultiplier))
+                .replace("%progress%", String.format(Locale.US, "%.0f", percent))
 
             out = if (levelIndex == currentLevel) {
                 out.replace("%current-spent%", MessageUtil.formatMoney(progress))
@@ -196,12 +223,29 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
 
 
+    private fun createPageButton(isPrevious: Boolean): ItemStack {
+        val material = plugin.guiManager.getWorthNavigationMaterial()
+        val item = ItemStack(material)
+        val meta = item.itemMeta ?: return item
+        val name = if (isPrevious) {
+            plugin.guiManager.getWorthPreviousButtonName()
+        } else {
+            plugin.guiManager.getWorthNextButtonName()
+        }
+        val loreLines = if (isPrevious) {
+            plugin.guiManager.getWorthPreviousButtonLore()
+        } else {
+            plugin.guiManager.getWorthNextButtonLore()
+        }
+        meta.displayName(MessageUtil.deserialize(name))
+        meta.lore(loreLines.map { MessageUtil.deserialize(it) })
+        item.itemMeta = meta
+        return item
+    }
+
     @EventHandler
     fun onCreative(event: InventoryCreativeEvent) {
-        val title = MessageUtil.serialize(event.view.title())
-        if (!openInventories.containsKey(event.whoClicked.uniqueId)) return
-        val expectedTitle = openInventories[event.whoClicked.uniqueId]
-        if (expectedTitle != title) return
+        if (event.view.topInventory.holder !is ProgressHolder) return
         event.isCancelled = true
         val player = event.whoClicked as? Player ?: return
         plugin.server.scheduler.runTask(plugin, Runnable {
@@ -211,25 +255,18 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     @EventHandler
     fun onInventoryDrag(event: InventoryDragEvent) {
-        val player = event.whoClicked as? Player ?: return
-        val title = MessageUtil.serialize(event.view.title())
-        if (!openInventories.containsKey(player.uniqueId)) return
-        val expectedTitle = openInventories[player.uniqueId]
-        if (expectedTitle != title) return
+        if (event.view.topInventory.holder !is ProgressHolder) return
         event.isCancelled = true
     }
 
     @EventHandler
     fun onInventoryClick(event: InventoryClickEvent) {
         val player = event.whoClicked as? Player ?: return
-        val title = MessageUtil.serialize(event.view.title())
-        if (!openInventories.containsKey(player.uniqueId)) return
-        val expectedTitle = openInventories[player.uniqueId]
-        if (expectedTitle != title) return
+        val holder = event.view.topInventory.holder as? ProgressHolder ?: return
 
         event.isCancelled = true
         val rawSlot = event.rawSlot
-        if (rawSlot < 54) {
+        if (rawSlot in 0 until 54) {
             val item = event.currentItem
             if (item != null && item.type != Material.AIR) {
                 player.playSound(player.location, Sound.UI_BUTTON_CLICK, 1.0f, 1.0f)
@@ -237,22 +274,36 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         }
 
         val backSlot = plugin.guiManager.getBackButtonSlot()
-        if (rawSlot == backSlot) {
-            player.closeInventory()
-            plugin.sellGUI.openGUI(player)
-            openInventories.remove(player.uniqueId)
+        when (rawSlot) {
+            backSlot -> {
+                player.closeInventory()
+                plugin.sellGUI.openGUI(player)
+            }
+            PREV_PAGE_SLOT -> {
+                if (holder.page > 1) {
+                    openCategoryGUI(player, holder.category, holder.page - 1)
+                }
+            }
+            NEXT_PAGE_SLOT -> {
+                if (holder.page < holder.totalPages) {
+                    openCategoryGUI(player, holder.category, holder.page + 1)
+                }
+            }
         }
     }
 
     @EventHandler
     fun onInventoryClose(event: InventoryCloseEvent) {
+        if (event.view.topInventory.holder !is ProgressHolder) return
         val player = event.player as? Player ?: return
-        val title = MessageUtil.serialize(event.view.title())
-        val expectedTitle = openInventories[player.uniqueId] ?: return
-        if (expectedTitle != title) return
         plugin.server.scheduler.runTask(plugin, Runnable {
             plugin.worthOverlay.refreshPlayer(player)
         })
+    }
+
+    private companion object {
+        private const val PREV_PAGE_SLOT = 45
+        private const val NEXT_PAGE_SLOT = 53
     }
 
     private fun parseEnchantment(raw: String): Enchantment? {

@@ -2,7 +2,9 @@ package ca.l1cked.systemselladdon.managers
 
 import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.category.Category
+import ca.l1cked.systemselladdon.sell.EnchantmentPricing
 import org.bukkit.Material
+import org.bukkit.inventory.ItemStack
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.configuration.file.YamlConfiguration
@@ -80,6 +82,12 @@ class PricesManager(private val plugin: SystemSellAddonPlugin) {
 
     fun getPrice(material: Material): Double =
         priceCache[material] ?: 0.0
+
+    fun getItemPrice(item: ItemStack): Double {
+        val base = getPrice(item.type)
+        val enchantBonus = EnchantmentPricing.calculateItemBonus(plugin.config, item)
+        return base + enchantBonus
+    }
 
     fun getCategory(material: Material): Category? =
         categoryCache[material]

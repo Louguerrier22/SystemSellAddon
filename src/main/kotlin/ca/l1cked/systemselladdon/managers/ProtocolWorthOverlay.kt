@@ -106,7 +106,7 @@ class ProtocolWorthOverlay(private val plugin: SystemSellAddonPlugin) : WorthOve
     }
 
     private fun totalStackWorth(item: ItemStack, snapshot: Snapshot): Double {
-        val basePrice = plugin.pricesManager.getPrice(item.type)
+        val basePrice = plugin.pricesManager.getItemPrice(item)
         val category = plugin.pricesManager.getCategory(item.type)
         val multiplier = multiplierFor(category, snapshot)
         val perItemBase = if (basePrice > 0.0) basePrice * multiplier else 0.0
@@ -121,7 +121,7 @@ class ProtocolWorthOverlay(private val plugin: SystemSellAddonPlugin) : WorthOve
         var total = 0.0
         for (stack in state.inventory.contents) {
             if (stack == null || stack.type == Material.AIR || stack.amount <= 0) continue
-            val price = plugin.pricesManager.getPrice(stack.type)
+            val price = plugin.pricesManager.getItemPrice(stack)
             if (price <= 0.0) continue
             val category = plugin.pricesManager.getCategory(stack.type)
             val multiplier = multiplierFor(category, snapshot)
@@ -155,6 +155,7 @@ class ProtocolWorthOverlay(private val plugin: SystemSellAddonPlugin) : WorthOve
         val skip = arrayOf(
             MessageUtil.legacy(plugin.guiManager.getSellGUITitle()),
             MessageUtil.legacy(plugin.guiManager.getWorthGUITitle().split("%")[0].trim()),
+            MessageUtil.legacy("&8Enchantment Ledger"),
             MessageUtil.legacy("ITEM PRICES"),
         )
         for (value in skip) {

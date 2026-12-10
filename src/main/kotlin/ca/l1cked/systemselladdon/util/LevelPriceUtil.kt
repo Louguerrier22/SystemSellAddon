@@ -1,13 +1,16 @@
 package ca.l1cked.systemselladdon.util
 
 import org.bukkit.configuration.file.FileConfiguration
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.round
 
 object LevelPriceUtil {
     private const val MODE_LIST = "list"
     private const val MODE_FORMULA = "formula"
+    private const val EPSILON = 1e-9
 
     fun getMaxLevels(config: FileConfiguration): Int {
         return if (getMode(config) == MODE_FORMULA) {
@@ -16,6 +19,45 @@ object LevelPriceUtil {
             val list = getList(config)
             if (list.isNotEmpty()) list.size else 1
         }
+    }
+
+    fun getBaseMultiplier(config: FileConfiguration): Double =
+        config.getDouble("settings.base-multiplier", 1.0)
+
+    fun getMultiplierIncrement(config: FileConfiguration): Double =
+        config.getDouble("settings.multiplier-increment", 0.1)
+
+    fun getMaxMultiplier(config: FileConfiguration): Double =
+        config.getDouble("settings.max-multiplier", 3.0)
+
+    /**
+     * Authoritative number of upgrade steps from base-multiplier up to max-multiplier,
+     * bounded by list size in list mode and free of IEEE-754 rounding drift.
+     */
+    fun getEffectiveMaxLevels(config: FileConfiguration): Int {
+        val base = getBaseMultiplier(config)
+        val increment = getMultiplierIncrement(config)
+        val maxMult = getMaxMultiplier(config)
+        if (increment <= 0.0 || maxMult <= base + EPSILON) return 0
+        val capLevels = floor((maxMult - base) / increment + EPSILON).toInt().coerceAtLeast(0)
+        return if (getMode(config) == MODE_LIST) {
+            val list = getList(config)
+            if (list.isNotEmpty()) min(capLevels, list.size) else capLevels
+        } else {
+            capLevels
+        }
+    }
+
+    fun clampMultiplier(config: FileConfiguration, value: Double): Double {
+        val maxMult = getMaxMultiplier(config)
+        val rounded = round(value * 1_000_000.0) / 1_000_000.0
+        return if (rounded + EPSILON >= maxMult) maxMult else rounded
+    }
+
+    fun multiplierForLevel(config: FileConfiguration, levelIndex: Int): Double {
+        val base = getBaseMultiplier(config)
+        val increment = getMultiplierIncrement(config)
+        return clampMultiplier(config, base + (levelIndex + 1) * increment)
     }
 
     fun getPriceForLevel(config: FileConfiguration, level: Int): Double {

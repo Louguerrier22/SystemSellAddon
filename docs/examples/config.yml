@@ -43,6 +43,25 @@ settings:
     enabled: true
     format: "&7Worth: &a$%price%"
 
+enchantment-worth:
+  enabled: true
+  default-base-worth: 50.0
+  # Level scaling mode: "exponential" (base * level-multiplier^(level - 1)),
+  # "linear" (base * level * level-multiplier), or "flat" (base + (level - 1) * level-multiplier).
+  level-scaling: "exponential"
+  level-multiplier: 1.5
+  book-multiplier: 1.0
+  # Optional per-enchantment overrides (base worth number, or { base, level-multiplier } section).
+  enchants:
+    mending: 500.0
+    silk_touch: 300.0
+    fortune: 250.0
+    looting: 250.0
+    sharpness: 150.0
+    efficiency: 150.0
+    protection: 150.0
+    unbreaking: 120.0
+
 # MayorSystem sell-perk definitions (loaded by MayorSystem on startup)
 mayor-perks:
   sell_all_10:

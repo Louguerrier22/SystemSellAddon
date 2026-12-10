@@ -1,5 +1,6 @@
 package ca.l1cked.systemselladdon.gui
 
+import ca.l1cked.systemselladdon.sell.EnchantmentPricing
 import ca.l1cked.systemselladdon.sell.TierUp
 import ca.l1cked.systemselladdon.sell.isMaxTier
 import ca.l1cked.systemselladdon.sell.planTierUp
@@ -371,11 +372,12 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 var currentMultiplier = data.getMultiplier(category)
                 val startMultiplier = currentMultiplier
                 var required = getRequiredProgress(currentMultiplier)
-                val maxMultiplier = plugin.config.getDouble("settings.max-multiplier", 2.1)
-                val increment = plugin.config.getDouble("settings.multiplier-increment", 0.1)
-                while (currentProgress >= required && currentMultiplier < maxMultiplier) {
+                val maxMultiplier = LevelPriceUtil.getMaxMultiplier(plugin.config)
+                val increment = LevelPriceUtil.getMultiplierIncrement(plugin.config)
+                while (increment > 0.0 && required > 0.0 && currentProgress >= required && currentMultiplier + 1e-9 < maxMultiplier) {
+                    val nextMultiplier = LevelPriceUtil.clampMultiplier(plugin.config, currentMultiplier + increment)
                     data.setProgress(category, currentProgress - required)
-                    data.setMultiplier(category, currentMultiplier + increment)
+                    data.setMultiplier(category, nextMultiplier)
                     currentMultiplier = data.getMultiplier(category)
                     currentProgress = data.getProgress(category)
                     required = getRequiredProgress(currentMultiplier)
@@ -520,7 +522,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     private fun getItemBasePrice(item: ItemStack): Double {
-        return plugin.pricesManager.getPrice(item.type)
+        return plugin.pricesManager.getPrice(item.type) + EnchantmentPricing.calculateItemBonus(plugin.config, item)
     }
 
     private fun shulkerContents(item: ItemStack): List<ItemStack> {

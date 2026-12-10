@@ -10,6 +10,7 @@ import ca.l1cked.systemselladdon.gui.ProgressGUI
 import ca.l1cked.systemselladdon.gui.SellGUI
 import ca.l1cked.systemselladdon.gui.WorthGUI
 import ca.l1cked.systemselladdon.gui.SettingsGUI
+import ca.l1cked.systemselladdon.gui.EnchantWorthGUI
 import ca.l1cked.systemselladdon.gui.HistoryGUI
 import ca.l1cked.systemselladdon.gui.WorthResetGUI
 import ca.l1cked.systemselladdon.managers.GUIManager
@@ -58,6 +59,8 @@ class SystemSellAddonPlugin : JavaPlugin(), SystemSellAddonApi {
         private set
     lateinit var worthGUI: WorthGUI
         private set
+    lateinit var enchantWorthGUI: EnchantWorthGUI
+        private set
     lateinit var settingsGUI: SettingsGUI
         private set
     lateinit var historyGUI: HistoryGUI
@@ -96,6 +99,7 @@ class SystemSellAddonPlugin : JavaPlugin(), SystemSellAddonApi {
         sellGUI = SellGUI(this)
         progressGUI = ProgressGUI(this)
         worthGUI = WorthGUI(this)
+        enchantWorthGUI = EnchantWorthGUI(this)
         settingsGUI = SettingsGUI(this)
         historyGUI = HistoryGUI(this)
         worthOverlay = if (server.pluginManager.getPlugin("ProtocolLib")?.isEnabled == true) {
@@ -136,6 +140,7 @@ class SystemSellAddonPlugin : JavaPlugin(), SystemSellAddonApi {
         server.pluginManager.registerEvents(sellGUI, this)
         server.pluginManager.registerEvents(progressGUI, this)
         server.pluginManager.registerEvents(worthGUI, this)
+        server.pluginManager.registerEvents(enchantWorthGUI, this)
         server.pluginManager.registerEvents(settingsGUI, this)
         server.pluginManager.registerEvents(historyGUI, this)
         server.pluginManager.registerEvents(worthLoreManager, this)
