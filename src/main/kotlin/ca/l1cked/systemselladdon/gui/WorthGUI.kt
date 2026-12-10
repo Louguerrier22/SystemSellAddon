@@ -288,9 +288,10 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     ): List<Map.Entry<Material, Double>> {
         val out = ArrayList(list)
         when (option) {
-            SortOption.HIGHEST_PRICE -> out.sortByDescending { it.value }
-            SortOption.LOWEST_PRICE -> out.sortBy { it.value }
-            SortOption.NAME -> out.sortBy { it.key.name }
+            SortOption.HIGHEST_PRICE -> out.sortWith(compareByDescending<Map.Entry<Material, Double>> { it.value }.thenBy { it.key.name })
+            SortOption.LOWEST_PRICE -> out.sortWith(compareBy<Map.Entry<Material, Double>> { it.value }.thenBy { it.key.name })
+            SortOption.NAME_ASC -> out.sortBy { it.key.name }
+            SortOption.NAME_DESC -> out.sortByDescending { it.key.name }
         }
         return out
     }
@@ -333,8 +334,8 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 plugin.enchantWorthGUI.openGUI(player, 1)
             }
             49 -> {
-                cycleSortOption(state)
-                openGUI(player, state.page, state)
+                cycleSortOption(state, reverse = event.isRightClick)
+                openGUI(player, 1, state)
             }
             50 -> {
                 cycleFilterOption(state)
@@ -353,9 +354,10 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         }
     }
 
-    private fun cycleSortOption(state: PlayerGUIState) {
+    private fun cycleSortOption(state: PlayerGUIState, reverse: Boolean = false) {
         val values = SortOption.values()
-        val next = (state.sortOption.ordinal + 1) % values.size
+        val delta = if (reverse) -1 else 1
+        val next = Math.floorMod(state.sortOption.ordinal + delta, values.size)
         state.sortOption = values[next]
     }
 
@@ -380,14 +382,15 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     private class PlayerGUIState {
         var page: Int = 1
-        var sortOption: SortOption = SortOption.NAME
+        var sortOption: SortOption = SortOption.HIGHEST_PRICE
         var filterOption: FilterOption = FilterOption.ALL
     }
 
     enum class SortOption(val display: String) {
-        HIGHEST_PRICE("Highest Price"),
-        LOWEST_PRICE("Lowest Price"),
-        NAME("Name"),
+        HIGHEST_PRICE("Price: High -> Low"),
+        LOWEST_PRICE("Price: Low -> High"),
+        NAME_ASC("Name: A -> Z"),
+        NAME_DESC("Name: Z -> A"),
     }
 
     enum class FilterOption(val display: String) {

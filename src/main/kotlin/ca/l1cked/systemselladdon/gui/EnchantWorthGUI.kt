@@ -40,9 +40,11 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     private enum class SortOption(val display: String) {
-        HIGH_TO_LOW("High to Low"),
-        LOW_TO_HIGH("Low to High"),
-        NAME("Name"),
+        HIGH_TO_LOW("Price: High -> Low"),
+        LOW_TO_HIGH("Price: Low -> High"),
+        NAME_ASC("Name: A -> Z"),
+        NAME_DESC("Name: Z -> A"),
+        MAX_LEVEL_DESC("Max Level: High -> Low"),
     }
 
     private data class EnchantEntry(
@@ -112,7 +114,13 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         when (sort) {
             SortOption.HIGH_TO_LOW -> entries.sortWith(compareByDescending<EnchantEntry> { it.spec.baseWorth }.thenBy { it.displayName })
             SortOption.LOW_TO_HIGH -> entries.sortWith(compareBy<EnchantEntry> { it.spec.baseWorth }.thenBy { it.displayName })
-            SortOption.NAME -> entries.sortBy { it.displayName }
+            SortOption.NAME_ASC -> entries.sortBy { it.displayName }
+            SortOption.NAME_DESC -> entries.sortByDescending { it.displayName }
+            SortOption.MAX_LEVEL_DESC -> entries.sortWith(
+                compareByDescending<EnchantEntry> { it.enchant.maxLevel }
+                    .thenByDescending { it.spec.baseWorth }
+                    .thenBy { it.displayName }
+            )
         }
         return entries
     }
@@ -267,7 +275,8 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             }
             SORT_SLOT -> {
                 val values = SortOption.values()
-                state.sortOption = values[(state.sortOption.ordinal + 1) % values.size]
+                val delta = if (event.isRightClick) -1 else 1
+                state.sortOption = values[Math.floorMod(state.sortOption.ordinal + delta, values.size)]
                 openGUI(player, 1, state)
             }
             NEXT_PAGE_SLOT -> {
