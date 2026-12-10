@@ -14,6 +14,7 @@ import ca.l1cked.systemselladdon.api.event.SystemSellAddonPayoutSummaryEvent
 import ca.l1cked.systemselladdon.category.Category
 import ca.l1cked.systemselladdon.util.LevelPriceUtil
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
 import org.bukkit.Bukkit
@@ -40,6 +41,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     private val openInventories: MutableMap<UUID, Inventory> = HashMap()
 
     fun openGUI(player: Player) {
+        if (!PluginToggle.requireEnabled(plugin, player)) return
         val title = plugin.guiManager.getSellGUITitle()
         val size = plugin.guiManager.getSellGUISize()
         val inventory = Bukkit.createInventory(null, size, MessageUtil.deserialize(title))

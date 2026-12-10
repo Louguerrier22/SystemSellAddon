@@ -2,6 +2,7 @@ package ca.l1cked.systemselladdon.managers
 
 import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.block.ShulkerBox
@@ -30,7 +31,7 @@ class WorthLoreManager(private val plugin: SystemSellAddonPlugin) : Listener {
     private val updateCooldowns: MutableMap<UUID, Long> = HashMap()
 
     fun isEnabled(): Boolean =
-        isWorthLoreConfigured() && isProtocolLibAvailable()
+        PluginToggle.isEnabled(plugin) && isWorthLoreConfigured() && isProtocolLibAvailable()
 
     private fun isWorthLoreConfigured(): Boolean =
         plugin.config.getBoolean("settings.worth-lore.enabled", false)

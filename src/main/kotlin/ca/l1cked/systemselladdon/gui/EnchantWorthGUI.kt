@@ -4,6 +4,7 @@ import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.category.Category
 import ca.l1cked.systemselladdon.sell.EnchantmentPricing
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
 import net.kyori.adventure.text.Component
@@ -59,6 +60,7 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     private fun openGUI(player: Player, page: Int, state: ViewState) {
+        if (!PluginToggle.requireEnabled(plugin, player)) return
         val entries = loadEntries(state.sortOption)
         var totalPages = ceil(entries.size / itemsPerPage.toDouble()).toInt()
         if (totalPages == 0) totalPages = 1
@@ -255,6 +257,10 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         val holder = event.view.topInventory.holder as? EnchantWorthHolder ?: return
 
         event.isCancelled = true
+        if (!PluginToggle.requireEnabled(plugin, player)) {
+            player.closeInventory()
+            return
+        }
         val rawSlot = event.rawSlot
         if (rawSlot in 0 until 54) {
             val item = event.currentItem

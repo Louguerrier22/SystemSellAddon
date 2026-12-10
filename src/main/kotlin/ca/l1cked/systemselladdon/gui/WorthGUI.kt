@@ -2,6 +2,7 @@ package ca.l1cked.systemselladdon.gui
 
 import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -34,6 +35,7 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     private fun openGUI(player: Player, page: Int, state: PlayerGUIState) {
+        if (!PluginToggle.requireEnabled(plugin, player)) return
         state.page = page
 
         val allPrices = plugin.pricesManager.getAllPrices()
@@ -320,6 +322,10 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         val holder = event.view.topInventory.holder as? WorthHolder ?: return
 
         event.isCancelled = true
+        if (!PluginToggle.requireEnabled(plugin, player)) {
+            player.closeInventory()
+            return
+        }
         val rawSlot = event.rawSlot
         if (rawSlot < 54) {
             val item = event.currentItem

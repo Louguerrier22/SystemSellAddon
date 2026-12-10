@@ -4,6 +4,7 @@ import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.category.Category
 import ca.l1cked.systemselladdon.util.LevelPriceUtil
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
 import net.kyori.adventure.text.Component
@@ -43,6 +44,7 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     fun openCategoryGUI(player: Player, category: Category, page: Int) {
+        if (!PluginToggle.requireEnabled(plugin, player)) return
         val levelSlots = intArrayOf(
             10, 19, 28, 37, 38, 39, 30, 21, 12, 13,
             14, 23, 32, 41, 42, 43, 34, 25, 16, 7,
@@ -265,6 +267,10 @@ class ProgressGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         val holder = event.view.topInventory.holder as? ProgressHolder ?: return
 
         event.isCancelled = true
+        if (!PluginToggle.requireEnabled(plugin, player)) {
+            player.closeInventory()
+            return
+        }
         val rawSlot = event.rawSlot
         if (rawSlot in 0 until 54) {
             val item = event.currentItem

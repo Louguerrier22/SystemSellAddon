@@ -126,6 +126,12 @@ class SettingsGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 val next = !plugin.config.getBoolean(key, true)
                 plugin.config.set(key, next)
                 plugin.saveConfig()
+                if (!next) {
+                    plugin.sellGUI.returnOpenMenus()
+                }
+                for (p in Bukkit.getOnlinePlayers()) {
+                    plugin.worthOverlay.refreshPlayer(p)
+                }
                 fill(holder.inventory, player)
                 MessageUtil.sendMessage(player, if (next) "&aPlugin enabled." else "&cPlugin disabled.")
             }

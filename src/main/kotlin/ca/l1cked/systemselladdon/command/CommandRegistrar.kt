@@ -2,6 +2,7 @@ package ca.l1cked.systemselladdon.command
 
 import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -31,6 +32,7 @@ object CommandRegistrar {
                         sender.sendMessage(MessageUtil.deserialize("&cThis command can only be used by players."))
                         return@handler
                     }
+                    if (!PluginToggle.requireEnabled(plugin, sender)) return@handler
                     plugin.sellGUI.openGUI(sender)
                 }
         )
@@ -51,6 +53,7 @@ object CommandRegistrar {
                         sender.sendMessage(MessageUtil.deserialize("&cThis command can only be used by players."))
                         return@handler
                     }
+                    if (!PluginToggle.requireEnabled(plugin, sender)) return@handler
                     if (!plugin.config.getBoolean("history.enabled", false)) {
                         sender.sendMessage(MessageUtil.deserialize("&cHistory saving is disabled."))
                         return@handler
@@ -70,6 +73,7 @@ object CommandRegistrar {
                         sender.sendMessage(MessageUtil.deserialize("&cYou don't have permission to use this command."))
                         return@handler
                     }
+                    if (!PluginToggle.requireEnabled(plugin, sender)) return@handler
                     if (!plugin.config.getBoolean("history.enabled", false)) {
                         sender.sendMessage(MessageUtil.deserialize("&cHistory saving is disabled."))
                         return@handler
@@ -100,6 +104,7 @@ object CommandRegistrar {
                         sender.sendMessage(MessageUtil.deserialize("&cThis command can only be used by players."))
                         return@handler
                     }
+                    if (!PluginToggle.requireEnabled(plugin, sender)) return@handler
                     plugin.worthGUI.openGUI(sender, 1)
                 }
         )
@@ -118,6 +123,7 @@ object CommandRegistrar {
                         sender.sendMessage(MessageUtil.deserialize("&cThis command can only be used by players."))
                         return@handler
                     }
+                    if (!PluginToggle.requireEnabled(plugin, sender)) return@handler
                     val raw = ctx.get("item") as String
                     val material = parseMaterial(raw)
                     if (material == null) {

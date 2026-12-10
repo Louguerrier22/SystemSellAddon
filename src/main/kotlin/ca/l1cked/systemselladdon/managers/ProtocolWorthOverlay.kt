@@ -3,6 +3,7 @@ package ca.l1cked.systemselladdon.managers
 import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.category.Category
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import com.comphenix.protocol.PacketType
 import com.comphenix.protocol.ProtocolLibrary
 import com.comphenix.protocol.events.ListenerPriority
@@ -134,7 +135,8 @@ class ProtocolWorthOverlay(private val plugin: SystemSellAddonPlugin) : WorthOve
         material.name.contains("SHULKER_BOX")
 
     private fun updateSnapshot(player: Player) {
-        val allowOverlay = plugin.config.getBoolean("settings.worth-lore.enabled", false) &&
+        val allowOverlay = PluginToggle.isEnabled(plugin) &&
+            plugin.config.getBoolean("settings.worth-lore.enabled", false) &&
             isAvailable() &&
             player.gameMode != GameMode.CREATIVE
         val title = MessageUtil.serialize(player.openInventory.title())

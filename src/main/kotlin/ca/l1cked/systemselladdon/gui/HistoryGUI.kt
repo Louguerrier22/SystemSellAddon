@@ -3,6 +3,7 @@ package ca.l1cked.systemselladdon.gui
 import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.storage.SellItemEntry
 import ca.l1cked.systemselladdon.util.MessageUtil
+import ca.l1cked.systemselladdon.util.PluginToggle
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -37,6 +38,7 @@ class HistoryGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     fun open(player: Player, target: Player) = open(player, target.uniqueId, target.name)
 
     fun open(player: Player, targetId: UUID, targetName: String) {
+        if (!PluginToggle.requireEnabled(plugin, player)) return
         val state = states.computeIfAbsent(player.uniqueId) { State(1, targetId, targetName) }
         state.target = targetId
         state.targetName = targetName
