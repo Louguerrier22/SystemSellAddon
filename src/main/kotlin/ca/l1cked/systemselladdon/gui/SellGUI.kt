@@ -1,5 +1,12 @@
 package ca.l1cked.systemselladdon.gui
 
+import ca.l1cked.systemselladdon.sell.TierUp
+import ca.l1cked.systemselladdon.sell.isMaxTier
+import ca.l1cked.systemselladdon.sell.planTierUp
+import ca.l1cked.systemselladdon.sell.tierNumber
+import net.kyori.adventure.title.Title
+import org.bukkit.Particle
+import java.time.Duration
 import ca.l1cked.systemselladdon.SystemSellAddonPlugin
 import ca.l1cked.systemselladdon.api.event.SystemSellAddonPayoutEvent
 import ca.l1cked.systemselladdon.api.event.SystemSellAddonPayoutSummaryEvent
@@ -357,32 +364,30 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 }
             }
 
-            for ((category, progress) in progressTotals) {
+            val tierUps = mutableListOf<TierUp>()
+            for ((category, progress) in progressTotals.entries.sortedBy { it.key.id }) {
                 data.addProgress(category, progress)
                 var currentProgress = data.getProgress(category)
                 var currentMultiplier = data.getMultiplier(category)
+                val startMultiplier = currentMultiplier
                 var required = getRequiredProgress(currentMultiplier)
                 val maxMultiplier = plugin.config.getDouble("settings.max-multiplier", 2.1)
                 val increment = plugin.config.getDouble("settings.multiplier-increment", 0.1)
                 while (currentProgress >= required && currentMultiplier < maxMultiplier) {
                     data.setProgress(category, currentProgress - required)
                     data.setMultiplier(category, currentMultiplier + increment)
-                    var message = applyPrefix(
-                        plugin.config.getString("messages.multiplier-upgrade", "")
-                    )
-                    if (!message.isNullOrEmpty()) {
-                        message = message
-                            .replace("%category%", category.displayName)
-                            .replace("%multiplier%", String.format("%.1f", currentMultiplier + increment))
-                        MessageUtil.sendMessage(player, message)
-                    }
                     currentMultiplier = data.getMultiplier(category)
                     currentProgress = data.getProgress(category)
                     required = getRequiredProgress(currentMultiplier)
                 }
+                if (currentMultiplier > startMultiplier) {
+                    val maxed = isMaxTier(currentMultiplier, maxMultiplier)
+                    tierUps.add(TierUp(category.displayName, startMultiplier, currentMultiplier, maxed))
+                }
             }
 
             plugin.playerDataManager.savePlayerData(player.uniqueId)
+            announceTierUps(player, tierUps)
 
             val timestamp = System.currentTimeMillis()
             val historyEnabled = plugin.config.getBoolean("history.enabled", false)
@@ -476,6 +481,42 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
         openInventories.remove(player.uniqueId, inventory)
         scheduleOverlayRefresh(player)
+    }
+
+    private fun announceTierUps(player: Player, tierUps: List<TierUp>) {
+        val line = applyPrefix(plugin.config.getString("messages.multiplier-upgrade", ""))
+        if (line.isNotEmpty()) {
+            for (up in tierUps) {
+                MessageUtil.sendMessage(
+                    player,
+                    line.replace("%category%", up.categoryName).replace("%multiplier%", tierNumber(up.to)),
+                )
+            }
+        }
+
+        val plan = planTierUp(tierUps) { path, default -> plugin.config.getString(path, default) ?: default }
+            ?: return
+        if (plan.title.isNotEmpty() || plan.subtitle.isNotEmpty()) {
+            player.showTitle(
+                Title.title(
+                    MessageUtil.deserialize(plan.title),
+                    MessageUtil.deserialize(plan.subtitle),
+                    Title.Times.times(Duration.ofMillis(250), Duration.ofMillis(2000), Duration.ofMillis(500)),
+                )
+            )
+        }
+        if (plan.sound.isNotEmpty()) {
+            player.playSound(player.location, plan.sound, 1.0f, 1.0f)
+        }
+        if (plugin.config.getBoolean("tier-up.particles", true)) {
+            // Player-only, so other players are neither spammed nor shown a hidden staff member.
+            player.spawnParticle(
+                Particle.TOTEM_OF_UNDYING,
+                player.location.add(0.0, 1.0, 0.0),
+                if (plan.maxed) 60 else 25,
+                0.4, 0.6, 0.4, 0.2,
+            )
+        }
     }
 
     private fun getItemBasePrice(item: ItemStack): Double {

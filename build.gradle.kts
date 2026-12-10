@@ -44,6 +44,7 @@ dependencies {
     testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v1.21:4.76.2")
     testImplementation("org.mockito:mockito-core:5.25.0")
     testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
+    testImplementation(kotlin("test"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
