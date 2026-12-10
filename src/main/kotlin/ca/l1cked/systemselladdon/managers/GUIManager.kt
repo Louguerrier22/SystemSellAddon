@@ -145,7 +145,7 @@ class GUIManager(private val plugin: SystemSellAddonPlugin) {
     private val worthTitle = "&8Market Ledger &7(Page %page%/%total%)"
     private val worthSortButtonMaterial = Material.COMPASS
     private val worthSortButtonName = "&aSort"
-    private val worthSortSelected = "&a> %option%"
+    private val worthSortSelected = "&a| %option%"
     private val worthSortUnselected = "&7  %option%"
 
     private val worthRefreshButtonMaterial = Material.CLOCK
@@ -154,7 +154,7 @@ class GUIManager(private val plugin: SystemSellAddonPlugin) {
 
     private val worthFilterButtonMaterial = Material.HOPPER
     private val worthFilterButtonName = "&aFilter"
-    private val worthFilterSelected = "&a> %option%"
+    private val worthFilterSelected = "&a| %option%"
     private val worthFilterUnselected = "&7  %option%"
 
     private val worthNavigationMaterial = Material.ARROW
