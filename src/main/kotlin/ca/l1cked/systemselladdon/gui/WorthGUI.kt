@@ -68,9 +68,8 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         if (currentPage > 1) {
             inventory.setItem(45, createNavigationButton(true))
         }
-        inventory.setItem(46, createEnchantWorthButton())
-        inventory.setItem(48, createSortButton(state.sortOption))
-        inventory.setItem(49, createRefreshButton())
+        inventory.setItem(48, createEnchantWorthButton())
+        inventory.setItem(49, createSortButton(state.sortOption))
         inventory.setItem(50, createFilterButton(state.filterOption))
         if (currentPage < totalPages) {
             inventory.setItem(53, createNavigationButton(false))
@@ -330,17 +329,11 @@ class WorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
         val state = holder.state
         when (rawSlot) {
-            46 -> {
+            48 -> {
                 plugin.enchantWorthGUI.openGUI(player, 1)
             }
-            48 -> {
-                cycleSortOption(state)
-                openGUI(player, state.page, state)
-            }
             49 -> {
-                if (player.hasPermission("systemselladdon.reload")) {
-                    plugin.pricesManager.reloadPrices()
-                }
+                cycleSortOption(state)
                 openGUI(player, state.page, state)
             }
             50 -> {

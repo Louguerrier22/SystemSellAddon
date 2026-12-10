@@ -22,7 +22,6 @@ import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
-import org.bukkit.inventory.meta.EnchantmentStorageMeta
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.min
@@ -87,7 +86,6 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         }
         inventory.setItem(BACK_TO_WORTH_SLOT, createBackToWorthButton())
         inventory.setItem(SORT_SLOT, createSortButton(state.sortOption))
-        inventory.setItem(REFRESH_SLOT, createRefreshButton())
         if (currentPage < totalPages) {
             inventory.setItem(NEXT_PAGE_SLOT, createNavigationButton(isPrevious = false))
         }
@@ -124,9 +122,9 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         bookMult: Double,
         playerCategoryMult: Double,
     ): ItemStack {
-        val item = ItemStack(Material.ENCHANTED_BOOK)
-        val meta = item.itemMeta as? EnchantmentStorageMeta ?: return item
-        meta.addStoredEnchant(entry.enchant, 1, true)
+        val item = ItemStack(iconFor(entry.key))
+        val meta = item.itemMeta ?: return item
+        meta.setEnchantmentGlintOverride(true)
         meta.displayName(MessageUtil.deserialize("&d${entry.displayName}"))
 
         val lore = ArrayList<Component>()
@@ -159,7 +157,12 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             }
         }
         meta.lore(lore)
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_STORED_ENCHANTS)
+        meta.addItemFlags(
+            ItemFlag.HIDE_ATTRIBUTES,
+            ItemFlag.HIDE_ENCHANTS,
+            ItemFlag.HIDE_STORED_ENCHANTS,
+            ItemFlag.HIDE_ADDITIONAL_TOOLTIP,
+        )
         item.itemMeta = meta
         return item
     }
@@ -267,12 +270,6 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                 state.sortOption = values[(state.sortOption.ordinal + 1) % values.size]
                 openGUI(player, 1, state)
             }
-            REFRESH_SLOT -> {
-                if (player.hasPermission("systemselladdon.reload")) {
-                    plugin.reloadConfig()
-                }
-                openGUI(player, state.page, state)
-            }
             NEXT_PAGE_SLOT -> {
                 if (state.page < holder.totalPages) {
                     openGUI(player, state.page + 1, state)
@@ -292,9 +289,59 @@ class EnchantWorthGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
     companion object {
         const val PREV_PAGE_SLOT = 45
-        const val BACK_TO_WORTH_SLOT = 46
-        const val SORT_SLOT = 48
-        const val REFRESH_SLOT = 49
+        const val BACK_TO_WORTH_SLOT = 48
+        const val SORT_SLOT = 49
         const val NEXT_PAGE_SLOT = 53
+
+        fun iconFor(enchantKey: String): Material = when (enchantKey.lowercase()) {
+            // Armor & protection
+            "protection" -> Material.DIAMOND_CHESTPLATE
+            "fire_protection" -> Material.MAGMA_CREAM
+            "feather_falling" -> Material.FEATHER
+            "blast_protection" -> Material.TNT
+            "projectile_protection" -> Material.SHIELD
+            "respiration" -> Material.TURTLE_HELMET
+            "aqua_affinity" -> Material.HEART_OF_THE_SEA
+            "thorns" -> Material.CACTUS
+            "depth_strider" -> Material.PRISMARINE_CRYSTALS
+            "frost_walker" -> Material.BLUE_ICE
+            "soul_speed" -> Material.SOUL_SAND
+            "swift_sneak" -> Material.SCULK_SENSOR
+            // Melee & mace
+            "sharpness" -> Material.DIAMOND_SWORD
+            "smite" -> Material.ROTTEN_FLESH
+            "bane_of_arthropods" -> Material.SPIDER_EYE
+            "knockback" -> Material.PISTON
+            "fire_aspect" -> Material.BLAZE_POWDER
+            "looting" -> Material.GOLD_INGOT
+            "sweeping_edge" -> Material.IRON_SWORD
+            "density" -> Material.MACE
+            "breach" -> Material.HEAVY_CORE
+            "wind_burst" -> Material.WIND_CHARGE
+            // Bows, crossbows & trident
+            "power" -> Material.BOW
+            "punch" -> Material.SLIME_BALL
+            "flame" -> Material.FIRE_CHARGE
+            "infinity" -> Material.SPECTRAL_ARROW
+            "multishot" -> Material.CROSSBOW
+            "quick_charge" -> Material.SUGAR
+            "piercing" -> Material.ARROW
+            "loyalty" -> Material.LEAD
+            "impaling" -> Material.TRIDENT
+            "riptide" -> Material.NAUTILUS_SHELL
+            "channeling" -> Material.LIGHTNING_ROD
+            // Tools & fishing
+            "efficiency" -> Material.GOLDEN_PICKAXE
+            "silk_touch" -> Material.COBWEB
+            "fortune" -> Material.DIAMOND
+            "unbreaking" -> Material.ANVIL
+            "mending" -> Material.EXPERIENCE_BOTTLE
+            "luck_of_the_sea" -> Material.FISHING_ROD
+            "lure" -> Material.COD
+            // Curses
+            "binding_curse" -> Material.IRON_BARS
+            "vanishing_curse" -> Material.ENDER_PEARL
+            else -> Material.ENCHANTED_BOOK
+        }
     }
 }
