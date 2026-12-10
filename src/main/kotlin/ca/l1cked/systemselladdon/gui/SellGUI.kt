@@ -39,9 +39,55 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             val slot = plugin.guiManager.getCategorySlot(category.key)
             inventory.setItem(slot, createCategoryIcon(player, category))
         }
+        // Opening fires the close event of a menu already open; it must still find that old menu tracked.
+        if (player.openInventory(inventory) == null) return
         openInventories[player.uniqueId] = inventory
-        player.openInventory(inventory)
         plugin.worthOverlay.refreshPlayer(player)
+    }
+
+    /**
+     * Gives every open sell menu's contents back to its player and closes the menu.
+     *
+     * The server disables plugins before it kicks players, so the close handler is already gone when
+     * the menus close on shutdown or plugin disable. Items are returned, not sold: the economy may
+     * already be unavailable at this point.
+     */
+    fun returnOpenMenus() {
+        val open = openInventories.map { it.key to it.value }
+        // Untrack first so the close event fired below does nothing.
+        openInventories.clear()
+        for ((uuid, inventory) in open) {
+            val player = Bukkit.getPlayer(uuid)
+            if (player == null) {
+                // Players who left have already had their menu closed and handled by the close handler.
+                val stranded = (0 until 36).count { inventory.getItem(it)?.type?.isAir == false }
+                if (stranded > 0) plugin.logger.warning("Dropping $stranded stack(s) in the sell menu of offline player $uuid")
+                inventory.clear()
+                continue
+            }
+            val viewing = player.openInventory.topInventory === inventory
+            try {
+                // Closing normally hands the cursor back; do it first in case closing is interrupted.
+                if (viewing) {
+                    val cursor = player.itemOnCursor
+                    if (!cursor.type.isAir) {
+                        val held = cursor.clone()
+                        player.setItemOnCursor(null)
+                        returnItem(player, held)
+                    }
+                }
+                returnInventory(player, inventory)
+            } catch (t: Throwable) {
+                plugin.logger.severe("Failed to return sell menu items for ${player.name}")
+                t.printStackTrace()
+            }
+            inventory.clear()
+            try {
+                if (viewing) player.closeInventory()
+            } catch (_: Throwable) {
+                // ignore
+            }
+        }
     }
 
     private fun createCategoryIcon(player: Player, category: Category): ItemStack {
@@ -168,26 +214,25 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     @EventHandler
     fun onInventoryClose(event: InventoryCloseEvent) {
         val player = event.player as? Player ?: return
-        if (!openInventories.containsKey(player.uniqueId)) return
+        val inventory = event.inventory
+        if (openInventories[player.uniqueId] !== inventory) return
         val title = plugin.guiManager.getSellGUITitle()
         val viewTitle = MessageUtil.serialize(event.view.title())
         if (viewTitle != MessageUtil.legacy(title)) return
-
-        val inventory = openInventories[player.uniqueId] ?: return
         if (!plugin.config.getBoolean("settings.enabled", true)) {
             returnInventory(player, inventory)
             val disabled = applyPrefix(
                 plugin.config.getString("messages.disabled", "&cSystemSellAddon is currently disabled.")
             )
             MessageUtil.sendMessage(player, disabled)
-            openInventories.remove(player.uniqueId)
+            openInventories.remove(player.uniqueId, inventory)
             scheduleOverlayRefresh(player)
             return
         }
         if (!plugin.playerDataManager.isLoaded(player.uniqueId)) {
             returnInventory(player, inventory)
             MessageUtil.sendMessage(player, "&cYour data is still loading. Please try again in a moment.")
-            openInventories.remove(player.uniqueId)
+            openInventories.remove(player.uniqueId, inventory)
             scheduleOverlayRefresh(player)
             return
         }
@@ -195,6 +240,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         val progressTotals: MutableMap<Category, Double> = HashMap()
         val itemsSold: MutableMap<String, Int> = HashMap()
         val soldItemsForHistory = mutableListOf<ItemStack>()
+        val unsoldContents = mutableListOf<ItemStack>()
         val hasDetailListeners = SystemSellAddonPayoutEvent.hasListeners()
         val categoryTotals = DoubleArray(Category.size)
         val data = plugin.playerDataManager.getPlayerData(player.uniqueId)
@@ -228,8 +274,12 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
 
                 for (content in shulkerContents(item)) {
                     val contentPrice = getItemBasePrice(content)
-                    if (contentPrice <= 0.0) continue
-                    val contentCategory = getItemCategory(content.type) ?: continue
+                    val contentCategory = getItemCategory(content.type)
+                    val filledBox = isShulkerBox(content.type) && shulkerContents(content).isNotEmpty()
+                    if (contentPrice <= 0.0 || contentCategory == null || filledBox) {
+                        repeat(item.amount) { unsoldContents.add(content.clone()) }
+                        continue
+                    }
                     val contentMultiplier = data.getMultiplier(contentCategory)
                     val contentBase = contentPrice * content.amount
                     val contentTotal = contentBase * contentMultiplier
@@ -264,10 +314,12 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
                     plugin.config.getString("messages.economy-failed", "&cSell failed: &f{error}")
                 ).replace("{error}", response.errorMessage ?: "unknown")
                 MessageUtil.sendMessage(player, msg)
-                openInventories.remove(player.uniqueId)
+                openInventories.remove(player.uniqueId, inventory)
                 scheduleOverlayRefresh(player)
                 return
             }
+            // Only after payment: a failed one returns the whole box, contents included.
+            unsoldContents.forEach { returnItem(player, it) }
             player.playSound(player.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f)
 
             val soldTotal = applyPrefix(
@@ -422,7 +474,7 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
             }
         }
 
-        openInventories.remove(player.uniqueId)
+        openInventories.remove(player.uniqueId, inventory)
         scheduleOverlayRefresh(player)
     }
 
@@ -450,6 +502,11 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
     }
 
     private fun returnItem(player: Player, item: ItemStack) {
+        // Death collects its drops before closing the menu, then empties the inventory.
+        if (player.isDead) {
+            player.world.dropItemNaturally(player.location, item)
+            return
+        }
         val leftovers = player.inventory.addItem(item)
         if (leftovers.isNotEmpty()) {
             leftovers.values.forEach { player.world.dropItemNaturally(player.location, it) }
@@ -460,7 +517,15 @@ class SellGUI(private val plugin: SystemSellAddonPlugin) : Listener {
         for (slot in 0 until 36) {
             val item = inventory.getItem(slot) ?: continue
             if (item.type == Material.AIR) continue
-            returnItem(player, item)
+            // Detach before returning so a failure on one stack cannot lose or repeat the others.
+            val detached = item.clone()
+            inventory.setItem(slot, null)
+            try {
+                returnItem(player, detached)
+            } catch (t: Throwable) {
+                plugin.logger.severe("Failed to return sell menu slot $slot for ${player.name}")
+                t.printStackTrace()
+            }
         }
     }
 
