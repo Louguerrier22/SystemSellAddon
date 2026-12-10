@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "ca.l1cked"
-version = "1.0.1"
+version = "1.1.0"
 val pluginName = project.name
 val pluginVersion = project.version.toString()
 

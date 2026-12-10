@@ -8,7 +8,7 @@ Selling plugin for [Paper](https://papermc.io/) with category multipliers, a wor
 ![Paper Badge](https://img.shields.io/badge/paper-1.21.x-blue)
 ![Java Badge](https://img.shields.io/badge/java-21-orange)
 
-**Version:** 1.0.0
+**Version:** 1.1.0
 
 > **MIT License**
 > This project is licensed under the MIT License.
