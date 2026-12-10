@@ -27,11 +27,15 @@ Category-based selling for [Paper](https://papermc.io/) with multiplier progress
 
 ## Screenshots
 
+![Tier-Up Celebration](docs/images/tier-up.gif)
+
 ![Sell GUI](docs/images/sell-gui.png)
 
 ![Progress GUI](docs/images/progress-gui.png)
 
 ![Worth GUI](docs/images/worth-gui.png)
+
+![Enchantment Ledger](docs/images/enchant-worth-gui.png)
 
 ![Settings GUI](docs/images/settings-gui.png)
 
